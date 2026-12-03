@@ -309,8 +309,6 @@ def _get_unified_model_options(
         logger.warning("[AgentPlatform] No models returned from %s", api_url)
         return []
 
-    # Filter out models with null/missing provider to avoid AttributeError on .lower()
-    raw_models = [m for m in raw_models if m.get("provider")]
     logger.info("[AgentPlatform] Converting %d models to Langflow options", len(raw_models))
     options: list[dict[str, Any]] = []
     for m in raw_models:
@@ -324,7 +322,7 @@ def _get_unified_model_options(
             if tool_calling and not supports_tc:
                 continue
 
-        api_provider: str = m.get("provider", "").lower()
+        api_provider: str = (m.get("provider") or "").lower()
         provider_info = _AGENT_LLM_PROVIDER_MAP.get(api_provider, _FALLBACK_LLM)
         provider_name, model_class = provider_info
 
@@ -377,8 +375,6 @@ def _get_unified_embedding_options(api_url: str) -> list[dict[str, Any]]:
         logger.warning("[AgentPlatform] No embeddings returned from %s", api_url)
         return []
 
-    # Filter out embeddings with null/missing provider to avoid AttributeError on .lower()
-    raw_models = [m for m in raw_models if m.get("provider")]
     logger.info(
         "[AgentPlatform] Converting %d embeddings to Langflow options",
         len(raw_models),
@@ -389,7 +385,7 @@ def _get_unified_embedding_options(api_url: str) -> list[dict[str, Any]]:
         base_url: str = m.get("base_url", "")
         api_key: str = m.get("api_key", "")
 
-        api_provider: str = m.get("provider", "").lower()
+        api_provider: str = (m.get("provider") or "").lower()
         provider_info = _AGENT_EMBEDDING_PROVIDER_MAP.get(api_provider, _FALLBACK_EMBEDDING)
         provider_name, embedding_class = provider_info
 
@@ -452,10 +448,10 @@ def get_unified_models_by_provider() -> list[dict[str, Any]] | None:
 
     provider_map: dict[str, list[dict[str, Any]]] = {}
     for m in raw_models:
-        provider = _AGENT_LLM_PROVIDER_MAP.get(m.get("provider", "").lower(), _FALLBACK_LLM)[0]
+        provider = _AGENT_LLM_PROVIDER_MAP.get((m.get("provider") or "").lower(), _FALLBACK_LLM)[0]
         provider_map.setdefault(provider, []).append(m)
     for m in raw_embeddings:
-        provider = _AGENT_EMBEDDING_PROVIDER_MAP.get(m.get("provider", "").lower(), _FALLBACK_EMBEDDING)[0]
+        provider = _AGENT_EMBEDDING_PROVIDER_MAP.get((m.get("provider") or "").lower(), _FALLBACK_EMBEDDING)[0]
         provider_map.setdefault(provider, []).append(m)
 
     # Tag each model as llm/embeddings by which endpoint it came from — use
