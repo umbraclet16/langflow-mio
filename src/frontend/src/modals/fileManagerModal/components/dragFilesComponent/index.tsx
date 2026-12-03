@@ -178,11 +178,9 @@ export default function DragFilesComponent({
         webkitdirectory: true,
       });
 
-      if (selected.length > 1000) {
-        throw new Error(
-          `Too many files detected (${selected.length}). This likely includes large/hidden directories. Please select a smaller folder or exclude folders like node_modules.`,
-        );
-      }
+      // Nothing selected means the picker was dismissed, not that the folder
+      // has no valid files.
+      if (selected.length === 0) return;
 
       const hiddenFiltered = filterHiddenAndIgnoredFolderFiles(selected);
       const typeFiltered = filterFilesByTypes(hiddenFiltered.filtered, types);

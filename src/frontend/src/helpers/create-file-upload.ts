@@ -5,7 +5,7 @@ export function createFileUpload(props?: {
   multiple?: boolean;
   webkitdirectory?: boolean;
 }): Promise<File[]> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     // Create input element
     const input = document.createElement("input");
     input.type = "file";
@@ -27,8 +27,13 @@ export function createFileUpload(props?: {
     }
 
     let isHandled = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
 
     const cleanup = () => {
+      if (fallbackTimer !== undefined) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = undefined;
+      }
       if (document.body.contains(input)) {
         try {
           document.body.removeChild(input);
@@ -50,11 +55,12 @@ export function createFileUpload(props?: {
       if (props?.webkitdirectory) {
         // Early exit if too many files (likely includes hidden directories)
         if (files.length > 1000) {
-          console.warn(
-            `Too many files detected (${files.length}). This likely includes hidden directories like .mypy_cache, .git, etc. Please select a folder without large hidden directories, or clean up hidden directories first.`,
-          );
           cleanup();
-          resolve([]);
+          reject(
+            new Error(
+              `Too many files detected (${files.length}). This likely includes large/hidden directories. Please select a smaller folder or exclude folders like node_modules.`,
+            ),
+          );
           return;
         }
         const originalCount = files.length;
@@ -127,12 +133,21 @@ export function createFileUpload(props?: {
       }
     });
 
-    setTimeout(() => {
-      if (!isHandled) {
+    // Fallback for pickers dismissed without a focus event. The document is
+    // unfocused while the native picker is open, so keep waiting instead of
+    // dropping a selection made after the timeout.
+    const scheduleFallback = () => {
+      fallbackTimer = setTimeout(() => {
+        if (isHandled) return;
+        if (!document.hasFocus()) {
+          scheduleFallback();
+          return;
+        }
         isHandled = true;
         cleanup();
         resolve([]);
-      }
-    }, DEFAULT_FILE_PICKER_TIMEOUT);
+      }, DEFAULT_FILE_PICKER_TIMEOUT);
+    };
+    scheduleFallback();
   });
 }

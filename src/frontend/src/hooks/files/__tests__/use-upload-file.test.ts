@@ -165,6 +165,41 @@ describe("useUploadFile", () => {
       );
     });
 
+    it("should return an empty list when the folder picker is dismissed", async () => {
+      mockCreateFileUpload.mockResolvedValue([]);
+      const { result } = renderHook(() =>
+        useUploadFile({
+          types: ["pdf"],
+          multiple: true,
+          webkitdirectory: true,
+        }),
+      );
+
+      const uploadFile = result.current;
+      const fileIds = await uploadFile({ files: undefined });
+
+      expect(fileIds).toEqual([]);
+      expect(mockUploadFileMutation).not.toHaveBeenCalled();
+    });
+
+    it("should throw error when a provided folder has no supported files", async () => {
+      const { result } = renderHook(() =>
+        useUploadFile({
+          types: ["pdf"],
+          multiple: true,
+          webkitdirectory: true,
+        }),
+      );
+
+      const uploadFile = result.current;
+
+      await expect(uploadFile({ files: [] })).rejects.toThrow(
+        "No supported files found in folder",
+      );
+
+      expect(mockUploadFileMutation).not.toHaveBeenCalled();
+    });
+
     it("should upload multiple files when multiple is true", async () => {
       const mockFiles = [
         new File(["content1"], "test1.pdf", { type: "application/pdf" }),

@@ -42,6 +42,11 @@ const useUploadFile = ({
       const filesToUpload = await getFilesToUpload({ files });
       const filesIds: string[] = [];
 
+      // The picker was dismissed, so there is nothing to upload.
+      if (!files && filesToUpload.length === 0) {
+        return filesIds;
+      }
+
       // Filter files by supported types when using folder selection
       let validFiles = filesToUpload;
       if (webkitdirectory && types) {
@@ -105,10 +110,14 @@ const useUploadFile = ({
         filesIds.push(res.path);
       }
       return filesIds;
-    } catch (e: any) {
+    } catch (e: unknown) {
+      const error = e as {
+        response?: { data?: { detail?: string } };
+        message?: string;
+      };
       const errorMessage =
-        e?.response?.data?.detail ||
-        e?.message ||
+        error?.response?.data?.detail ||
+        error?.message ||
         "An error occurred while uploading the file";
       throw new Error(errorMessage);
     }

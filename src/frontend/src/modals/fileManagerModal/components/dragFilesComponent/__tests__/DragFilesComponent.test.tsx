@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import DragFilesComponent from "../index";
@@ -28,7 +34,7 @@ const createFileUploadMock = jest.fn();
 
 jest.mock("@/helpers/create-file-upload", () => ({
   __esModule: true,
-  createFileUpload: (...args: any[]) => createFileUploadMock(...args),
+  createFileUpload: (...args: unknown[]) => createFileUploadMock(...args),
 }));
 
 jest.mock("@/stores/utilityStore", () => ({
@@ -42,7 +48,12 @@ const setSuccessDataMock = jest.fn();
 
 jest.mock("@/stores/alertStore", () => ({
   __esModule: true,
-  default: (selector: (s: any) => unknown) =>
+  default: (
+    selector: (s: {
+      setErrorData: typeof setErrorDataMock;
+      setSuccessData: typeof setSuccessDataMock;
+    }) => unknown,
+  ) =>
     selector({
       setErrorData: setErrorDataMock,
       setSuccessData: setSuccessDataMock,
@@ -229,6 +240,68 @@ describe("DragFilesComponent", () => {
     });
 
     expect(onUpload).toHaveBeenCalledWith(["file-id-folder-1"]);
+  });
+
+  it("dismissing the folder picker uploads nothing and shows no error", async () => {
+    let dismissPicker!: () => void;
+    createFileUploadMock.mockReturnValue(
+      new Promise<File[]>((resolve) => {
+        dismissPicker = () => resolve([]);
+      }),
+    );
+
+    render(
+      <DragFilesComponent
+        onUpload={onUpload}
+        types={["txt"]}
+        isList={false}
+        allowFolderSelection={true}
+        existingFiles={[]}
+      />,
+    );
+
+    const btn = screen.getByRole("button", { name: "Select a folder instead" });
+    await userEvent.click(btn);
+    await waitFor(() => {
+      expect(createFileUploadMock).toHaveBeenCalled();
+    });
+
+    await act(async () => {
+      dismissPicker();
+    });
+
+    expect(uploadFolderMock).not.toHaveBeenCalled();
+    expect(setErrorDataMock).not.toHaveBeenCalled();
+    expect(onUpload).not.toHaveBeenCalled();
+  });
+
+  it("shows the picker error when the selected folder is too large", async () => {
+    createFileUploadMock.mockRejectedValue(
+      new Error("Too many files detected (1001)"),
+    );
+
+    render(
+      <DragFilesComponent
+        onUpload={onUpload}
+        types={["txt"]}
+        isList={false}
+        allowFolderSelection={true}
+        existingFiles={[]}
+      />,
+    );
+
+    const btn = screen.getByRole("button", { name: "Select a folder instead" });
+    await userEvent.click(btn);
+
+    await waitFor(() => {
+      expect(setErrorDataMock).toHaveBeenCalledWith({
+        title: "Error uploading file",
+        list: ["Too many files detected (1001)"],
+      });
+    });
+
+    expect(uploadFolderMock).not.toHaveBeenCalled();
+    expect(onUpload).not.toHaveBeenCalled();
   });
 
   it("shows error toast when upload throws", async () => {
